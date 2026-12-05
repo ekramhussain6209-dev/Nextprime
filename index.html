@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nextprime — Login & Sign Up</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background-color: #090d16;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .brand-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      background: #2563eb;
+      color: #fff;
+      font-weight: 800;
+      font-size: 18px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-name {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    .auth-card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 400px;
+      padding: 28px 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+    }
+
+    .auth-subtitle {
+      color: #94a3b8;
+      font-size: 14px;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .tabs {
+      display: flex;
+      background: #090d16;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid #1f2937;
+      margin-bottom: 20px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .tab-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+    }
+
+    .input-group {
+      margin-bottom: 14px;
+    }
+
+    .input-group label {
+      display: block;
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+
+    .input-group input {
+      width: 100%;
+      padding: 12px 14px;
+      background: #090d16;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      color: #f8fafc;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .input-group input:focus {
+      border-color: #2563eb;
+    }
+
+    .submit-btn {
+      width: 100%;
+      padding: 12px;
+      margin-top: 6px;
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .submit-btn:hover {
+      background: #1d4ed8;
+    }
+
+    .submit-btn:disabled {
+      background: #475569;
+      cursor: not-allowed;
+    }
+
+    .status-msg {
+      margin-top: 14px;
+      font-size: 13px;
+      text-align: center;
+      min-height: 18px;
+      line-height: 1.4;
+    }
+
+    .error { color: #f87171; }
+    .success { color: #4ade80; }
+  </style>
+</head>
+<body>
+
+  <div class="brand-header">
+    <div class="brand-logo">N</div>
+    <div class="brand-name">Nextprime</div>
+  </div>
+
+  <div class="auth-card">
+    <p class="auth-subtitle" id="form-subtitle">Apne account mein login karein</p>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tab-login">Login</button>
+      <button type="button" class="tab-btn" id="tab-signup">Sign Up</button>
+    </div>
+
+    <form id="auth-form">
+      <div class="input-group" id="name-group" style="display: none;">
+        <label for="user-name">Full Name</label>
+        <input type="text" id="user-name" placeholder="Apna naam likhein" />
+      </div>
+
+      <div class="input-group">
+        <label for="user-email">Email Address</label>
+        <input type="email" id="user-email" placeholder="example@gmail.com" required />
+      </div>
+
+      <div class="input-group">
+        <label for="user-password">Password</label>
+        <input type="password" id="user-password" placeholder="Minimum 6 characters" required />
+      </div>
+
+      <button type="submit" class="submit-btn" id="submit-btn">Login</button>
+      <p class="status-msg" id="status-msg"></p>
+    </form>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      getDoc
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+    // Aapka Firebase Config
+    const firebaseConfig = {
+      apiKey: "AIzaSyCmQmL5jK1VXAkrNjd1r50qBE8-tHaqDc0",
+      authDomain: "next-prime-ad75f.firebaseapp.com",
+      projectId: "next-prime-ad75f",
+      storageBucket: "next-prime-ad75f.firebasestorage.app",
+      messagingSenderId: "1001415555975",
+      appId: "1:1001415555975:web:c19a60bcd0d715b2fc3122",
+      measurementId: "G-MVT3MF3FQP"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // Agar user pehle se logged in hai toh seedha home.html par bhejein
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        window.location.href = "home.html";
+      }
+    });
+
+    let mode = "login";
+    const tabLogin = document.getElementById("tab-login");
+    const tabSignup = document.getElementById("tab-signup");
+    const nameGroup = document.getElementById("name-group");
+    const submitBtn = document.getElementById("submit-btn");
+    const subtitle = document.getElementById("form-subtitle");
+    const statusMsg = document.getElementById("status-msg");
+    const authForm = document.getElementById("auth-form");
+
+    // Login Tab Switch
+    tabLogin.addEventListener("click", () => {
+      mode = "login";
+      tabLogin.classList.add("active");
+      tabSignup.classList.remove("active");
+      nameGroup.style.display = "none";
+      submitBtn.textContent = "Login";
+      subtitle.textContent = "Apne account mein login karein";
+      statusMsg.textContent = "";
+    });
+
+    // Sign Up Tab Switch
+    tabSignup.addEventListener("click", () => {
+      mode = "signup";
+      tabSignup.classList.add("active");
+      tabLogin.classList.remove("active");
+      nameGroup.style.display = "block";
+      submitBtn.textContent = "Create Account";
+      subtitle.textContent = "Naya Nextprime account banayein";
+      statusMsg.textContent = "";
+    });
+
+    // Form Submit (Login ya Sign Up)
+    authForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      statusMsg.textContent = "";
+      statusMsg.className = "status-msg";
+
+      const name = document.getElementById("user-name").value.trim();
+      const email = document.getElementById("user-email").value.trim();
+      const password = document.getElementById("user-password").value;
+
+      if (mode === "signup" && !name) {
+        statusMsg.classList.add("error");
+        statusMsg.textContent = "Kripya apna naam dalein.";
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Please wait...";
+
+      try {
+        if (mode === "signup") {
+          const userCred = await createUserWithEmailAndPassword(auth, email, password);
+          const user = userCred.user;
+
+          // Firestore mein user ka data save karein
+          await setDoc(doc(db, "users", user.uid), {
+            uid: user.uid,
+            name: name,
+            email: email,
+            createdAt: new Date().toISOString()
+          });
+
+          statusMsg.classList.add("success");
+          statusMsg.textContent = "Account ban gaya! Redirect ho raha hai...";
+          setTimeout(() => {
+            window.location.href = "home.html";
+          }, 1000);
+
+        } else {
+          const userCred = await signInWithEmailAndPassword(auth, email, password);
+          const snap = await getDoc(doc(db, "users", userCred.user.uid));
+          const userName = snap.exists() ? snap.data().name : "User";
+
+          statusMsg.classList.add("success");
+          statusMsg.textContent = `Welcome back, ${userName}! Redirect ho raha hai...`;
+          setTimeout(() => {
+            window.location.href = "home.html";
+          }, 1000);
+        }
+      } catch (error) {
+        statusMsg.classList.add("error");
+        statusMsg.textContent = error.message;
+        submitBtn.disabled = false;
+        submitBtn.textContent = mode === "signup" ? "Create Account" : "Login";
+      }
+    });
+  </script>
+</body>
+</html>
