@@ -1,6 +1,14 @@
 // AUTO-GENERATED FILE — Updated automatically by generate_index.py
 window.NEXTPRIME_POSTS = [
   {
+    "title": "How To Earn $10k/Month from Facebook Monetization Course (Free Download)",
+    "url": "post-facebook-monetization-course.html",
+    "category": "General",
+    "date": "2026-12-05",
+    "readtime": "3 min read",
+    "summary": "Download the complete How To Earn $10k/Month from Facebook Monetization course. Learn Facebook page growth, In-Stream Ads, Reels bonus, policy compliance, and scaling strategies."
+  },
+  {
     "title": "Welcome to Nextprime: Multi-Content Hub & Auto-Indexing Setup",
     "url": "post-getting-started-with-nextprime.html",
     "category": "Guides",
