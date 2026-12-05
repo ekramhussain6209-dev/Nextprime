@@ -6,15 +6,15 @@
     <description>Latest tech guides, Android utilities, web coding tutorials, and AI tools by Ekram Hussain.</description>
     <language>en-us</language>
     <item>
-      <title>Automating Sitemap &amp; Static Websites with GitHub Actions</title>
-      <link>https://nextprime.example.com/post-web-automation-github-actions-guide.html</link>
-      <description>Learn how Nextprime uses GitHub Actions and Python to automatically update sitemap.xml, feed.xml, and all-posts.html whenever you publish a new post.</description>
-      <pubDate>2026-12-05</pubDate>
-    </item>
-    <item>
       <title>Welcome to Nextprime: Multi-Content Hub &amp; Auto-Indexing Setup</title>
       <link>https://nextprime.example.com/post-getting-started-with-nextprime.html</link>
       <description>Explore how Nextprime organizes tech guides, apps, scripts, and AI tutorials with automatic sitemap.xml and all-posts.html generation.</description>
+      <pubDate>2026-12-05</pubDate>
+    </item>
+    <item>
+      <title>Automating Sitemap &amp; Static Websites with GitHub Actions</title>
+      <link>https://nextprime.example.com/post-web-automation-github-actions-guide.html</link>
+      <description>Learn how Nextprime uses GitHub Actions and Python to automatically update sitemap.xml, feed.xml, and all-posts.html whenever you publish a new post.</description>
       <pubDate>2026-12-05</pubDate>
     </item>
     <item>

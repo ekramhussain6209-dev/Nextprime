@@ -1,14 +1,14 @@
 [
   {
-    "title": "Automating Sitemap & Static Websites with GitHub Actions",
-    "url": "post-web-automation-github-actions-guide.html",
-    "category": "Web & Coding",
-    "date": "2026-12-05"
-  },
-  {
     "title": "Welcome to Nextprime: Multi-Content Hub & Auto-Indexing Setup",
     "url": "post-getting-started-with-nextprime.html",
     "category": "Guides",
+    "date": "2026-12-05"
+  },
+  {
+    "title": "Automating Sitemap & Static Websites with GitHub Actions",
+    "url": "post-web-automation-github-actions-guide.html",
+    "category": "Web & Coding",
     "date": "2026-12-05"
   },
   {
