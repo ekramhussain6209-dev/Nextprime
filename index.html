@@ -66,18 +66,58 @@
       margin-bottom: 20px;
     }
 
+    .google-btn {
+      width: 100%;
+      padding: 11px;
+      background: #ffffff;
+      color: #111827;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: background 0.2s;
+    }
+
+    .google-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      text-align: center;
+      color: #64748b;
+      font-size: 12px;
+      margin: 18px 0;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: "";
+      flex: 1;
+      border-bottom: 1px solid #1f2937;
+    }
+
+    .divider:not(:empty)::before { margin-right: 10px; }
+    .divider:not(:empty)::after { margin-left: 10px; }
+
     .tabs {
       display: flex;
       background: #090d16;
       padding: 4px;
       border-radius: 10px;
       border: 1px solid #1f2937;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
 
     .tab-btn {
       flex: 1;
-      padding: 10px;
+      padding: 9px;
       border: none;
       background: transparent;
       color: #94a3b8;
@@ -85,7 +125,6 @@
       font-weight: 600;
       border-radius: 8px;
       cursor: pointer;
-      transition: 0.2s;
     }
 
     .tab-btn.active {
@@ -113,7 +152,6 @@
       color: #f8fafc;
       font-size: 14px;
       outline: none;
-      transition: border-color 0.2s;
     }
 
     .input-group input:focus {
@@ -131,15 +169,11 @@
       font-size: 15px;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.2s;
     }
 
-    .submit-btn:hover {
-      background: #1d4ed8;
-    }
-
-    .submit-btn:disabled {
-      background: #475569;
+    .submit-btn:disabled,
+    .google-btn:disabled {
+      opacity: 0.6;
       cursor: not-allowed;
     }
 
@@ -163,7 +197,19 @@
   </div>
 
   <div class="auth-card">
-    <p class="auth-subtitle" id="form-subtitle">Apne account mein login karein</p>
+    <p class="auth-subtitle" id="form-subtitle">Continue with Gmail ya Email/Password</p>
+
+    <button type="button" class="google-btn" id="google-btn">
+      <svg width="18" height="18" viewBox="0 0 48 48">
+        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+      </svg>
+      Continue with Google
+    </button>
+
+    <div class="divider">YA EMAIL SE</div>
 
     <div class="tabs">
       <button type="button" class="tab-btn active" id="tab-login">Login</button>
@@ -197,16 +243,16 @@
       getAuth,
       createUserWithEmailAndPassword,
       signInWithEmailAndPassword,
+      GoogleAuthProvider,
+      signInWithPopup,
       onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
     import {
       getFirestore,
       doc,
-      setDoc,
-      getDoc
+      setDoc
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
-    // Aapka Firebase Config
     const firebaseConfig = {
       apiKey: "AIzaSyCmQmL5jK1VXAkrNjd1r50qBE8-tHaqDc0",
       authDomain: "next-prime-ad75f.firebaseapp.com",
@@ -220,11 +266,18 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
+    const googleProvider = new GoogleAuthProvider();
 
-    // Agar user pehle se logged in hai toh seedha home.html par bhejein
+    // Jis post se user aaya hai wapas wahin bhejein, warna home.html par
+    function redirectAfterAuth() {
+      const returnUrl = localStorage.getItem("np_redirect_after_login") || "home.html";
+      localStorage.removeItem("np_redirect_after_login");
+      window.location.href = returnUrl;
+    }
+
     onAuthStateChanged(auth, (user) => {
       if (user) {
-        window.location.href = "home.html";
+        redirectAfterAuth();
       }
     });
 
@@ -233,33 +286,58 @@
     const tabSignup = document.getElementById("tab-signup");
     const nameGroup = document.getElementById("name-group");
     const submitBtn = document.getElementById("submit-btn");
-    const subtitle = document.getElementById("form-subtitle");
+    const googleBtn = document.getElementById("google-btn");
     const statusMsg = document.getElementById("status-msg");
     const authForm = document.getElementById("auth-form");
 
-    // Login Tab Switch
+    // 1. GOOGLE (GMAIL) LOGIN
+    googleBtn.addEventListener("click", async () => {
+      statusMsg.textContent = "";
+      statusMsg.className = "status-msg";
+      googleBtn.disabled = true;
+
+      try {
+        const result = await signInWithPopup(auth, googleProvider);
+        const user = result.user;
+
+        await setDoc(doc(db, "users", user.uid), {
+          uid: user.uid,
+          name: user.displayName || "Google User",
+          email: user.email,
+          loginMethod: "google",
+          lastLogin: new Date().toISOString()
+        }, { merge: true });
+
+        statusMsg.classList.add("success");
+        statusMsg.textContent = `Welcome, ${user.displayName || user.email}! Redirect ho raha hai...`;
+        setTimeout(redirectAfterAuth, 800);
+      } catch (error) {
+        statusMsg.classList.add("error");
+        statusMsg.textContent = error.message;
+        googleBtn.disabled = false;
+      }
+    });
+
+    // Tab Switches
     tabLogin.addEventListener("click", () => {
       mode = "login";
       tabLogin.classList.add("active");
       tabSignup.classList.remove("active");
       nameGroup.style.display = "none";
       submitBtn.textContent = "Login";
-      subtitle.textContent = "Apne account mein login karein";
       statusMsg.textContent = "";
     });
 
-    // Sign Up Tab Switch
     tabSignup.addEventListener("click", () => {
       mode = "signup";
       tabSignup.classList.add("active");
       tabLogin.classList.remove("active");
       nameGroup.style.display = "block";
       submitBtn.textContent = "Create Account";
-      subtitle.textContent = "Naya Nextprime account banayein";
       statusMsg.textContent = "";
     });
 
-    // Form Submit (Login ya Sign Up)
+    // 2. EMAIL & PASSWORD LOGIN / SIGNUP
     authForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       statusMsg.textContent = "";
@@ -281,33 +359,26 @@
       try {
         if (mode === "signup") {
           const userCred = await createUserWithEmailAndPassword(auth, email, password);
-          const user = userCred.user;
-
-          // Firestore mein user ka data save karein
-          await setDoc(doc(db, "users", user.uid), {
-            uid: user.uid,
+          await setDoc(doc(db, "users", userCred.user.uid), {
+            uid: userCred.user.uid,
             name: name,
             email: email,
-            createdAt: new Date().toISOString()
+            loginMethod: "email_password",
+            createdAt: new Date().toISOString(),
+            lastLogin: new Date().toISOString()
           });
-
-          statusMsg.classList.add("success");
-          statusMsg.textContent = "Account ban gaya! Redirect ho raha hai...";
-          setTimeout(() => {
-            window.location.href = "home.html";
-          }, 1000);
-
         } else {
           const userCred = await signInWithEmailAndPassword(auth, email, password);
-          const snap = await getDoc(doc(db, "users", userCred.user.uid));
-          const userName = snap.exists() ? snap.data().name : "User";
-
-          statusMsg.classList.add("success");
-          statusMsg.textContent = `Welcome back, ${userName}! Redirect ho raha hai...`;
-          setTimeout(() => {
-            window.location.href = "home.html";
-          }, 1000);
+          await setDoc(doc(db, "users", userCred.user.uid), {
+            email: email,
+            loginMethod: "email_password",
+            lastLogin: new Date().toISOString()
+          }, { merge: true });
         }
+
+        statusMsg.classList.add("success");
+        statusMsg.textContent = "Success! Redirect ho raha hai...";
+        setTimeout(redirectAfterAuth, 800);
       } catch (error) {
         statusMsg.classList.add("error");
         statusMsg.textContent = error.message;
