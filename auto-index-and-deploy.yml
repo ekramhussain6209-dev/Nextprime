@@ -1,0 +1,68 @@
+name: Nextprime Auto-Index & Deploy
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  auto-index:
+    name: Auto-Update Sitemap, RSS & All-Posts Directory
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run Flat Auto-Indexer
+        env:
+          SITE_URL: "https://nextprime.example.com"
+        run: |
+          python generate_index.py
+
+      - name: Commit Updated Index Files
+        run: |
+          git config --local user.email "luadecode@gmail.com"
+          git config --local user.name "Ekram Hussain (Nextprime Bot)"
+          git add sitemap.xml feed.xml all-posts.html search-index.json posts-data.js
+          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: auto-update sitemap, rss, and all-posts directory [skip ci]" && git push)
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: auto-index
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout Latest Commit
+        uses: actions/checkout@v4
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Site Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "."
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
