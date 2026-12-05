@@ -1,37 +1,63 @@
-name: Auto Inject Firebase JS
+name: Auto Add Firebase Auth
 
 on:
   push:
     branches:
-      - main  # Agar aapki branch ka naam 'master' hai toh yahan 'master' likhein
+      - main
+      - master
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  inject-firebase-script:
+  add-firebase:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout code
+      - name: Checkout repo
         uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          fetch-depth: 0
 
-      - name: Run Python script
-        run: python inject_firebase.py
-
-      - name: Auto-commit updated HTML files
+      - name: Inject firebase-auth.js into HTML pages
         run: |
-          git config --local user.email "github-actions[bot]@users.noreply.github.com"
-          git config --local user.name "github-actions[bot]"
+          python3 - << 'EOF'
+          import os, re
+
+          js_file = "firebase-auth.js"
+          updated = 0
+
+          for root, _, files in os.walk("."):
+              if any(p.startswith(".") or p == "node_modules" for p in root.split(os.sep)):
+                  continue
+              for f in files:
+                  if f.endswith(".html") and f != "index.html":
+                      path = os.path.join(root, f)
+                      with open(path, "r", encoding="utf-8") as file:
+                          html = file.read()
+                      if js_file in html:
+                          continue
+                      rel = os.path.relpath(js_file, os.path.dirname(path)).replace("\\", "/")
+                      tag = f'  <script type="module" src="{rel}"></script>\n'
+                      if re.search(r"</body>", html, re.I):
+                          html = re.sub(r"</body>", f"{tag}</body>", html, count=1, flags=re.I)
+                      else:
+                          html += f"\n{tag}"
+                      with open(path, "w", encoding="utf-8") as file:
+                          file.write(html)
+                      print("Updated:", path)
+                      updated += 1
+
+          print("Total updated:", updated)
+          EOF
+
+      - name: Commit and Push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
           git add .
           if ! git diff --staged --quiet; then
-            git commit -m "Auto-add firebase-auth.js to HTML pages"
-            git push
-          else
-            echo "Saare HTML pages pehle se updated hain."
+            git commit -m "Auto-inject firebase-auth.js"
+            git pull --rebase origin ${{ github.ref_name }}
+            git push origin ${{ github.ref_name }}
           fi
