@@ -1,0 +1,9 @@
+# robots.txt for Nextprime (Created by Ekram Hussain)
+User-agent: *
+Allow: /
+Disallow: /generate_index.py
+Disallow: /auto-index-and-deploy.yml
+Disallow: /_POST_TEMPLATE.html
+
+# Sitemap location (Replace domain with your live domain)
+Sitemap: https://nextprime.example.com/sitemap.xml

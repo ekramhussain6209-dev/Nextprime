@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- =====================================================================
+       STEP 1: Save a copy as post-your-post-name.html in the root folder.
+       STEP 2: Edit these meta tags & title.
+       ===================================================================== -->
+  <title>YOUR POST TITLE HERE | Nextprime</title>
+  <meta name="description" content="Short SEO description of your post here." />
+  <meta name="post:title" content="YOUR POST TITLE HERE" />
+  <meta name="post:category" content="Tech &amp; AI" />
+  <meta name="post:date" content="2026-12-06" />
+  <meta name="post:readtime" content="3 min read" />
+  <meta name="post:summary" content="Write a 1-2 sentence summary that displays on the homepage card and All Pages directory." />
+
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-wrapper">
+      <a href="index.html" class="brand"><span class="brand-icon">N</span><span class="brand-text">Next<span class="accent">prime</span></span></a>
+      <nav class="nav-links" id="navLinks">
+        <a href="index.html">Home</a>
+        <a href="all-posts.html">All Pages Index</a>
+        <a href="about.html">About</a>
+        <a href="contact.html">Contact</a>
+        <a href="https://t.me/RootModArena" target="_blank" rel="noopener noreferrer" class="btn-telegram">Telegram</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="themeToggle" class="icon-btn">☀️</button>
+        <button id="menuToggle" class="icon-btn mobile-only">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <article class="page-content">
+    <div class="container narrow prose" id="articleBody">
+      <div class="post-meta-top">
+        <span class="dir-cat">Tech &amp; AI</span>
+        <span>📅 December 6, 2026</span>
+        <span>⏱ 3 min read</span>
+        <span>✍️ Ekram Hussain</span>
+      </div>
+      <h1>YOUR POST TITLE HERE</h1>
+      <p class="lead">Write your opening introduction paragraph here.</p>
+
+      <div id="tocContainer" class="toc-box"></div>
+
+      <h2>First Section Heading</h2>
+      <p>Write your detailed guide, review, or download steps here.</p>
+
+      <h2>Second Section Heading</h2>
+      <p>Add more details, lists, or links here.</p>
+
+      <div class="share-bar">
+        <button class="btn btn-secondary" id="copyLinkBtn">🔗 Copy Post Link</button>
+        <a href="https://t.me/RootModArena" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Join @RootModArena</a>
+      </div>
+
+      <div class="post-nav-footer">
+        <a href="all-posts.html" class="btn btn-secondary">← All Pages Directory</a>
+      </div>
+    </div>
+  </article>
+
+  <footer class="site-footer">
+    <div class="container footer-bottom">
+      <p>© <span id="year"></span> <strong>Nextprime</strong> by <strong>Ekram Hussain</strong>.</p>
+    </div>
+  </footer>
+  <button id="backToTop" class="back-to-top">↑</button>
+  <script src="posts-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

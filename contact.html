@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact Us | Nextprime</title>
+  <meta name="description" content="Contact Ekram Hussain and the Nextprime team via Telegram or Email." />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-wrapper">
+      <a href="index.html" class="brand"><span class="brand-icon">N</span><span class="brand-text">Next<span class="accent">prime</span></span></a>
+      <nav class="nav-links" id="navLinks">
+        <a href="index.html">Home</a>
+        <a href="all-posts.html">All Pages Index</a>
+        <a href="about.html">About</a>
+        <a href="contact.html" class="active">Contact</a>
+        <a href="https://t.me/RootModArena" target="_blank" rel="noopener noreferrer" class="btn-telegram">Telegram</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="themeToggle" class="icon-btn">☀️</button>
+        <button id="menuToggle" class="icon-btn mobile-only">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-content">
+    <div class="container narrow">
+      <div class="badge">Get In Touch</div>
+      <h1>Contact <span class="gradient-text">Nextprime</span></h1>
+      <p class="lead">Have a question, post suggestion, bug report, or collaboration proposal? Contact us directly below.</p>
+
+      <div class="contact-grid">
+        <div class="contact-box">
+          <h3>📲 Telegram (Fastest Response)</h3>
+          <p>Join our official Telegram channel for instant updates and direct community support.</p>
+          <a href="https://t.me/RootModArena" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Open t.me/RootModArena</a>
+        </div>
+
+        <div class="contact-box">
+          <h3>📧 Direct Email</h3>
+          <p>Send detailed inquiries or business messages directly to Ekram Hussain.</p>
+          <a href="mailto:luadecode@gmail.com" class="btn btn-secondary">luadecode@gmail.com</a>
+        </div>
+      </div>
+
+      <form class="contact-form" onsubmit="event.preventDefault(); window.location.href='mailto:luadecode@gmail.com?subject=' + encodeURIComponent(document.getElementById('cSubject').value) + '&body=' + encodeURIComponent('From: ' + document.getElementById('cName').value + '\n\n' + document.getElementById('cMsg').value);">
+        <h3>Quick Message Composer</h3>
+        <label>Your Name
+          <input type="text" id="cName" required placeholder="Enter your name" />
+        </label>
+        <label>Subject
+          <input type="text" id="cSubject" required placeholder="Post Request / Support / Partnership" />
+        </label>
+        <label>Message
+          <textarea id="cMsg" rows="5" required placeholder="Write your message here..."></textarea>
+        </label>
+        <button type="submit" class="btn btn-primary">Send via Email Client →</button>
+      </form>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-bottom">
+      <p>© <span id="year"></span> <strong>Nextprime</strong>. Created by <strong>Ekram Hussain</strong>.</p>
+    </div>
+  </footer>
+  <script src="posts-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

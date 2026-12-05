@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Nextprime — Multi-Content Hub</title>
+    <link>https://nextprime.example.com/</link>
+    <description>Latest tech guides, Android utilities, web coding tutorials, and AI tools by Ekram Hussain.</description>
+    <language>en-us</language>
+    <item>
+      <title>Automating Sitemap &amp; Static Websites with GitHub Actions</title>
+      <link>https://nextprime.example.com/post-web-automation-github-actions-guide.html</link>
+      <description>Learn how Nextprime uses GitHub Actions and Python to automatically update sitemap.xml, feed.xml, and all-posts.html whenever you publish a new post.</description>
+      <pubDate>2026-12-05</pubDate>
+    </item>
+    <item>
+      <title>Welcome to Nextprime: Multi-Content Hub &amp; Auto-Indexing Setup</title>
+      <link>https://nextprime.example.com/post-getting-started-with-nextprime.html</link>
+      <description>Explore how Nextprime organizes tech guides, apps, scripts, and AI tutorials with automatic sitemap.xml and all-posts.html generation.</description>
+      <pubDate>2026-12-05</pubDate>
+    </item>
+    <item>
+      <title>Top Free AI &amp; Developer Productivity Tools in 2026</title>
+      <link>https://nextprime.example.com/post-top-ai-developer-tools-2026.html</link>
+      <description>A curated roundup of essential AI coding assistants, serverless deployment platforms, and automation tools for creators.</description>
+      <pubDate>2026-12-04</pubDate>
+    </item>
+    <item>
+      <title>Essential Android Customization &amp; Performance Utilities</title>
+      <link>https://nextprime.example.com/post-android-customization-utilities-guide.html</link>
+      <description>Optimize battery life, UI customization, and advanced file management on Android devices with clean, reliable utilities.</description>
+      <pubDate>2026-12-03</pubDate>
+    </item>
+  </channel>
+</rss>

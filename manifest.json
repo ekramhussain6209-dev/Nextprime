@@ -1,0 +1,16 @@
+{
+  "name": "Nextprime",
+  "short_name": "Nextprime",
+  "description": "Nextprime multi-content tech, apps, mods, and guides platform by Ekram Hussain.",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#6366f1",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
