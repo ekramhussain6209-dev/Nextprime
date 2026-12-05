@@ -1,3 +1,18 @@
+   - name: Inject Firebase Auth to all pages
+     run: |
+       python3 -c '
+       import glob
+       tag = "<script type=\"module\" src=\"/firebase-auth.js\"></script>\n"
+       for f in glob.glob("**/*.html", recursive=True):
+           if f == "index.html": continue
+           s = open(f, encoding="utf-8").read()
+           if "firebase-auth.js" not in s:
+               s = s.replace("</body>", tag + "</body>") if "</body>" in s else s + tag
+               open(f, "w", encoding="utf-8").write(s)
+       '
+
+
+
 name: Nextprime Auto-Index & Deploy
 
 on:
