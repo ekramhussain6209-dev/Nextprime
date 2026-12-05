@@ -1,18 +1,3 @@
-   - name: Inject Firebase Auth to all pages
-     run: |
-       python3 -c '
-       import glob
-       tag = "<script type=\"module\" src=\"/firebase-auth.js\"></script>\n"
-       for f in glob.glob("**/*.html", recursive=True):
-           if f == "index.html": continue
-           s = open(f, encoding="utf-8").read()
-           if "firebase-auth.js" not in s:
-               s = s.replace("</body>", tag + "</body>") if "</body>" in s else s + tag
-               open(f, "w", encoding="utf-8").write(s)
-       '
-
-
-
 name: Nextprime Auto-Index & Deploy
 
 on:
@@ -52,12 +37,31 @@ jobs:
         run: |
           python generate_index.py
 
+      - name: Inject Firebase Auth to all pages
+        run: |
+          python3 - << 'EOF'
+          import glob, re
+          tag = '<script type="module" src="/firebase-auth.js"></script>\n'
+          for f in glob.glob("**/*.html", recursive=True):
+              if f == "index.html":
+                  continue
+              with open(f, "r", encoding="utf-8") as fp:
+                  s = fp.read()
+              if "firebase-auth.js" not in s:
+                  if re.search(r"</body>", s, re.I):
+                      s = re.sub(r"</body>", tag + "</body>", s, count=1, flags=re.I)
+                  else:
+                      s += "\n" + tag
+                  with open(f, "w", encoding="utf-8") as fp:
+                      fp.write(s)
+          EOF
+
       - name: Commit Updated Index Files
         run: |
           git config --local user.email "luadecode@gmail.com"
           git config --local user.name "Ekram Hussain (Nextprime Bot)"
-          git add sitemap.xml feed.xml all-posts.html search-index.json posts-data.js
-          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: auto-update sitemap, rss, and all-posts directory [skip ci]" && git push)
+          git add .
+          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: auto-update sitemap, rss, and all-posts" && git push)
 
   deploy:
     name: Deploy to GitHub Pages
