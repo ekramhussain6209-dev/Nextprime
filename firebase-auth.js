@@ -44,37 +44,59 @@ if (!document.getElementById("auth-form")) {
     return PROTECTED_DOMAINS.some((domain) => url.includes(domain));
   }
 
-  // Page load hote hi saare Drive links ka asli URL chhupa dein
+  // Bina login kiye links lock karein aur 🔒 icon lagayein
   function lockAllDownloadLinks() {
     document.querySelectorAll("a").forEach((a) => {
-      if (isProtectedLink(a) && !a.dataset.lockedUrl) {
-        a.dataset.lockedUrl = a.href;
+      if (isProtectedLink(a)) {
+        if (!a.dataset.lockedUrl) {
+          a.dataset.lockedUrl = a.href;
+        }
+        if (!a.dataset.originalHtml) {
+          a.dataset.originalHtml = a.innerHTML;
+        }
         a.href = "#login-to-download";
         a.removeAttribute("target");
+
+        if (!a.dataset.isLocked) {
+          a.innerHTML = `🔒 ${a.dataset.originalHtml}`;
+          a.dataset.isLocked = "true";
+        }
       }
     });
   }
 
-  // Login hone ke baad asli Drive links wapas chalu karein
+  // Login hone ke baad 🔒 icon hatayein aur asli Drive link chalu karein
   function unlockAllDownloadLinks() {
     document.querySelectorAll("a[data-locked-url]").forEach((a) => {
       a.href = a.dataset.lockedUrl;
       a.setAttribute("target", "_blank");
       a.setAttribute("rel", "noopener noreferrer");
+
+      if (a.dataset.originalHtml) {
+        a.innerHTML = a.dataset.originalHtml;
+      }
+      delete a.dataset.isLocked;
     });
   }
 
-  // Shuruat mein saare links lock rakhein
+  // Page load hote hi saare links lock rakhein
   lockAllDownloadLinks();
 
-  // Agar koi bina login ke link par click kare toh login page par bhejein
+  // Agar page par koi link baad mein JS se load ho toh use bhi auto-lock karein
+  const observer = new MutationObserver(() => {
+    if (!currentUser) {
+      lockAllDownloadLinks();
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+
+  // Bina login link click karne par login page par bhejein
   document.addEventListener("click", (e) => {
     const anchor = e.target.closest("a");
     if (!anchor) return;
 
     if (isProtectedLink(anchor) && !currentUser) {
       e.preventDefault();
-      // Login ke baad wapas isi post par laane ke liye URL save karein
       localStorage.setItem("np_redirect_after_login", window.location.href);
       alert("Is file ko download karne ke liye pehle Sign In / Login karein!");
       window.location.href = "/index.html";
@@ -108,7 +130,6 @@ if (!document.getElementById("auth-form")) {
     badge.style.display = "flex";
 
     if (user) {
-      // User logged in hai -> saare Drive links unlock karein
       unlockAllDownloadLinks();
 
       let displayName = user.email;
@@ -135,7 +156,6 @@ if (!document.getElementById("auth-form")) {
         window.location.reload();
       };
     } else {
-      // User logged out hai -> links lock rakhein
       lockAllDownloadLinks();
 
       badge.innerHTML = `
