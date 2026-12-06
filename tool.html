@@ -1,0 +1,1689 @@
+```html
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LuaByte Sentinel — Online Lua & .enc Auto-Decryptor</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Fengari Web: Client-Side Lua VM for Dynamic Sandbox Unpacking -->
+  <script src="https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e32',
+              925: '#0b1120',
+              950: '#070b14',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #070b14;
+      color: #e2e8f0;
+    }
+    pre, code, textarea.mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1120;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Toast Notification Container (Replaces alert() for iframe/mobile safety) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="border-b border-slate-800/80 bg-slate-925/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-950/50">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white flex items-center gap-2">
+            LuaByte Sentinel
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              v2.5 Multi-Engine
+            </span>
+          </h1>
+          <p class="text-xs text-slate-400">Universal Lua 5.1/5.2 &amp; .enc Deobfuscator, Bytecode Lifter &amp; Sandbox</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="vm-status-badge" class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-slate-800/90 text-slate-300 border border-slate-700">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          100% Client-Side • Zero Server Uploads
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- Upload & Input Card -->
+    <section class="bg-slate-925 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div class="flex items-center gap-2">
+          <button id="mode-upload-btn" onclick="switchInputMode('upload')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white transition">
+            Upload File (.enc / .lua)
+          </button>
+          <button id="mode-paste-btn" onclick="switchInputMode('paste')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+            Paste Raw Script
+          </button>
+        </div>
+
+        <button onclick="loadDemoScript()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          Try Demo Encrypted Script
+        </button>
+      </div>
+
+      <!-- Drag & Drop File Upload Zone -->
+      <div id="upload-zone" class="relative border-2 border-dashed border-slate-700 hover:border-emerald-500/70 bg-slate-950/60 rounded-xl p-6 sm:p-8 text-center transition cursor-pointer group">
+        <input id="file-input" type="file" accept=".lua,.luac,.enc,.txt,*/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+        <div class="w-12 h-12 rounded-2xl bg-slate-800/80 group-hover:bg-emerald-500/15 text-slate-400 group-hover:text-emerald-400 flex items-center justify-center mx-auto mb-3 transition">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+        </div>
+        <p id="selected-file-label" class="text-sm font-semibold text-slate-200">
+          Tap to choose or drag &amp; drop any <span class="text-emerald-400">.enc</span>, <span class="text-emerald-400">.lua</span>, or <span class="text-emerald-400">.luac</span> file
+        </p>
+        <p id="selected-file-meta" class="text-xs text-slate-500 mt-1">
+          Reads raw binary bytes directly (preserves corrupted LuaR headers, custom opcodes &amp; multi-layer ciphers)
+        </p>
+      </div>
+
+      <!-- Raw Script Paste Zone (Hidden by default) -->
+      <div id="paste-zone" class="hidden space-y-2">
+        <textarea id="raw-code-input" rows="7" placeholder="-- Paste obfuscated Lua source code here..." class="mono-code w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none rounded-xl p-3.5 text-xs text-slate-200 placeholder-slate-600"></textarea>
+      </div>
+
+      <!-- Primary Action Row -->
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-4 text-xs text-slate-400">
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+            <input id="opt-clean-dead" type="checkbox" checked class="rounded bg-slate-800 border-slate-600 text-emerald-500 focus:ring-emerald-500" />
+            <span>Strip Dead Loops &amp; ASCII Bloat</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+            <input id="opt-branch-explore" type="checkbox" checked class="rounded bg-slate-800 border-slate-600 text-emerald-500 focus:ring-emerald-500" />
+            <span>Auto-Explore Menu Choices (1–6)</span>
+          </label>
+        </div>
+
+        <button id="decrypt-btn" onclick="runFullPipeline()" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-bold bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 shadow-lg shadow-emerald-950/60 active:scale-[0.99] transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+          </svg>
+          AUTO DECRYPT &amp; ANALYZE
+        </button>
+      </div>
+    </section>
+
+    <!-- Metrics Summary Strip (Shown after analysis) -->
+    <section id="metrics-strip" class="hidden grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div class="bg-slate-925 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-[11px] font-medium text-slate-400">Detected Format</div>
+        <div id="stat-format" class="text-sm font-bold text-white mt-0.5 truncate">—</div>
+      </div>
+      <div class="bg-slate-925 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-[11px] font-medium text-slate-400">Unpacked Layers</div>
+        <div id="stat-layers" class="text-sm font-bold text-emerald-400 mt-0.5">0</div>
+      </div>
+      <div class="bg-slate-925 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-[11px] font-medium text-slate-400">Extracted Constants</div>
+        <div id="stat-constants" class="text-sm font-bold text-sky-400 mt-0.5">0</div>
+      </div>
+      <div class="bg-slate-925 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-[11px] font-medium text-slate-400">Captured API / Values</div>
+        <div id="stat-apis" class="text-sm font-bold text-amber-400 mt-0.5">0</div>
+      </div>
+      <div class="col-span-2 sm:col-span-1 bg-slate-925 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-[11px] font-medium text-slate-400">Security Alerts</div>
+        <div id="stat-risks" class="text-sm font-bold text-rose-400 mt-0.5">0</div>
+      </div>
+    </section>
+
+    <!-- 5-Tab Output Workbench -->
+    <section id="workbench" class="hidden bg-slate-925 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+      <!-- Tab Navigation Bar -->
+      <div class="flex overflow-x-auto border-b border-slate-800 bg-slate-950/70 px-2 pt-2 gap-1">
+        <button onclick="switchOutputTab('code')" data-tab="code" class="out-tab px-4 py-2.5 text-xs font-semibold rounded-t-lg border-b-2 border-emerald-500 text-emerald-400 bg-slate-925 whitespace-nowrap">
+          1. Decrypted Code &amp; Pseudo-Lua
+        </button>
+        <button onclick="switchOutputTab('timeline')" data-tab="timeline" class="out-tab px-4 py-2.5 text-xs font-semibold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap">
+          2. API &amp; VM Proxy Values
+        </button>
+        <button onclick="switchOutputTab('constants')" data-tab="constants" class="out-tab px-4 py-2.5 text-xs font-semibold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap">
+          3. Constant Pool (k[])
+        </button>
+        <button onclick="switchOutputTab('security')" data-tab="security" class="out-tab px-4 py-2.5 text-xs font-semibold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap">
+          4. Security &amp; Malware Audit
+        </button>
+        <button onclick="switchOutputTab('hex')" data-tab="hex" class="out-tab px-4 py-2.5 text-xs font-semibold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap">
+          5. Hex Header &amp; Diagnostics
+        </button>
+      </div>
+
+      <!-- TAB 1: Decrypted Code & Pseudo-Lua -->
+      <div id="panel-code" class="out-panel p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <!-- Layer Selector Pills -->
+          <div id="layer-pills" class="flex flex-wrap items-center gap-1.5"></div>
+
+          <!-- Action Buttons: Copy & Download -->
+          <div class="flex items-center gap-2">
+            <button onclick="copyActiveCode()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              Copy Code
+            </button>
+            <button onclick="downloadDecryptedLua()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              Download .lua
+            </button>
+          </div>
+        </div>
+
+        <div id="layer-description" class="text-xs text-slate-400 bg-slate-950/70 border border-slate-800/80 rounded-lg px-3 py-2"></div>
+
+        <div class="relative">
+          <pre id="code-viewer" class="bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs leading-relaxed text-emerald-300 overflow-x-auto max-h-[520px] whitespace-pre"></pre>
+        </div>
+      </div>
+
+      <!-- TAB 2: API & VM Proxy Timeline -->
+      <div id="panel-timeline" class="out-panel hidden p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs text-slate-400">
+            Captures live <code class="text-amber-300">gg.searchNumber</code>, <code class="text-amber-300">gg.editAll</code>, <code class="text-amber-300">toast</code>, <code class="text-amber-300">alert</code>, and <code class="text-amber-300">_ENV</code> proxy lookups across menu branches.
+          </p>
+          <button onclick="copyTimelineLog()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+            Copy Timeline
+          </button>
+        </div>
+        <div id="timeline-list" class="space-y-2 max-h-[500px] overflow-y-auto"></div>
+      </div>
+
+      <!-- TAB 3: Constant Pool (k[]) -->
+      <div id="panel-constants" class="out-panel hidden p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <input id="const-search" oninput="renderConstantsTable()" type="text" placeholder="Filter extracted strings, passwords, URLs, numbers..." class="w-full sm:w-80 bg-slate-950 border border-slate-700 focus:border-sky-500 focus:outline-none rounded-lg px-3 py-2 text-xs text-slate-200" />
+          <button onclick="copyAllConstants()" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+            Copy All Constants
+          </button>
+        </div>
+        <div class="overflow-x-auto border border-slate-800 rounded-xl max-h-[480px]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-950 text-slate-400 sticky top-0">
+              <tr>
+                <th class="py-2.5 px-3 border-b border-slate-800 w-16">#</th>
+                <th class="py-2.5 px-3 border-b border-slate-800 w-28">Source</th>
+                <th class="py-2.5 px-3 border-b border-slate-800 w-24">Type</th>
+                <th class="py-2.5 px-3 border-b border-slate-800">Extracted / Decoded Value</th>
+              </tr>
+            </thead>
+            <tbody id="constants-tbody" class="divide-y divide-slate-800/70 font-mono"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 4: Security & Malware Audit -->
+      <div id="panel-security" class="out-panel hidden p-4 sm:p-5 space-y-3">
+        <p class="text-xs text-slate-400">
+          Automated detection of destructive file operations (<code class="text-rose-300">os.remove</code>), external URLs (<code class="text-amber-300">gg.makeRequest</code>), and anti-analysis traps.
+        </p>
+        <div id="security-list" class="space-y-2.5"></div>
+      </div>
+
+      <!-- TAB 5: Hex Header & Diagnostics -->
+      <div id="panel-hex" class="out-panel hidden p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white">Lua 5.2 Binary Header Inspector &amp; Repair</h3>
+            <p id="header-repair-status" class="text-xs text-slate-400 mt-0.5"></p>
+          </div>
+          <button id="download-luac-btn" onclick="downloadRepairedLuac()" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white transition">
+            Download Repaired .luac
+          </button>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">First 64 Bytes (Hex + ASCII)</div>
+          <pre id="hex-dump-viewer" class="text-xs text-slate-300 overflow-x-auto leading-relaxed"></pre>
+        </div>
+
+        <div id="diagnostic-box" class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2 text-xs text-slate-300"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-800/80 py-4 px-4 text-center text-xs text-slate-500">
+    LuaByte Sentinel — Client-Side Lua &amp; .enc Deobfuscation Workbench • Credit: <span class="text-slate-300 font-semibold">@rootmodarena</span>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- CORE CLIENT-SIDE DECRYPTION, BYTECODE LIFTER & SANDBOX ENGINE         -->
+  <!-- ===================================================================== -->
+  <script>
+    // Global Application State
+    const appState = {
+      fileName: 'script.lua',
+      rawBytes: null,
+      repairedLuacBytes: null,
+      isBinary: false,
+      sizeT: 4,
+      layers: [],          // { id, title, description, code, rawCode }
+      activeLayerIndex: 0,
+      constants: [],       // { index, source, type, value }
+      timeline: [],        // { badge, color, title, detail }
+      securityAlerts: [],  // { severity, title, detail }
+      diagnostics: []
+    };
+
+    // Lua 5.2 Standard 40 Opcodes
+    const LUA52_OPNAMES = [
+      'MOVE', 'LOADK', 'LOADKX', 'LOADBOOL', 'LOADNIL',
+      'GETUPVAL', 'GETTABUP', 'GETTABLE', 'SETTABUP', 'SETUPVAL',
+      'SETTABLE', 'NEWTABLE', 'SELF', 'ADD', 'SUB',
+      'MUL', 'DIV', 'MOD', 'POW', 'UNM',
+      'NOT', 'LEN', 'CONCAT', 'JMP', 'EQ',
+      'LT', 'LE', 'TEST', 'TESTSET', 'CALL',
+      'TAILCALL', 'RETURN', 'FORLOOP', 'FORPREP', 'TFORCALL',
+      'TFORLOOP', 'SETLIST', 'CLOSURE', 'VARARG', 'EXTRAARG'
+    ];
+
+    // Custom Toast Notification (Never uses window.alert)
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+        info: 'bg-slate-900/95 border-slate-600 text-slate-200'
+      };
+      el.className = `pointer-events-auto border px-4 py-2.5 rounded-xl text-xs font-medium shadow-xl transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    // Input Mode Switcher
+    let currentInputMode = 'upload';
+    function switchInputMode(mode) {
+      currentInputMode = mode;
+      const uploadZone = document.getElementById('upload-zone');
+      const pasteZone = document.getElementById('paste-zone');
+      const btnUp = document.getElementById('mode-upload-btn');
+      const btnPaste = document.getElementById('mode-paste-btn');
+
+      if (mode === 'upload') {
+        uploadZone.classList.remove('hidden');
+        pasteZone.classList.add('hidden');
+        btnUp.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white transition';
+        btnPaste.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+      } else {
+        uploadZone.classList.add('hidden');
+        pasteZone.classList.remove('hidden');
+        btnPaste.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white transition';
+        btnUp.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+      }
+    }
+
+    // Output Tab Switcher
+    function switchOutputTab(tabName) {
+      document.querySelectorAll('.out-panel').forEach(p => p.classList.add('hidden'));
+      document.querySelectorAll('.out-tab').forEach(btn => {
+        btn.classList.remove('border-emerald-500', 'text-emerald-400', 'bg-slate-925');
+        btn.classList.add('border-transparent', 'text-slate-400');
+      });
+      document.getElementById(`panel-${tabName}`).classList.remove('hidden');
+      const activeBtn = document.querySelector(`.out-tab[data-tab="${tabName}"]`);
+      if (activeBtn) {
+        activeBtn.classList.add('border-emerald-500', 'text-emerald-400', 'bg-slate-925');
+        activeBtn.classList.remove('border-transparent', 'text-slate-400');
+      }
+    }
+
+    // File Input Listener (Reads raw Uint8Array bytes without UTF-8 corruption)
+    document.getElementById('file-input').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const buffer = await file.arrayBuffer();
+        appState.rawBytes = new Uint8Array(buffer);
+        appState.fileName = file.name;
+        document.getElementById('selected-file-label').innerHTML =
+          `Loaded: <span class="text-emerald-400">${escapeHtml(file.name)}</span>`;
+        document.getElementById('selected-file-meta').textContent =
+          `Size: ${appState.rawBytes.length.toLocaleString()} bytes • Raw binary buffer ready`;
+        showToast(`Loaded ${file.name} (${appState.rawBytes.length.toLocaleString()} bytes)`, 'success');
+      } catch (err) {
+        showToast('Failed to read file: ' + err.message, 'error');
+      }
+    });
+
+    // Built-in Multi-Layer Obfuscated Demo Script for Instant Testing
+    function loadDemoScript() {
+      switchInputMode('paste');
+      const demo = `-- Multi-Layer Obfuscated GameGuardian Demo Script
+while(nil) do
+  local fake = {nil % nil}
+  _ENV[{(nil % nil)}] = fake
+end
+
+if debug and debug.getinfo then
+  local info = debug.getinfo(gg.searchNumber)
+  if info and info.what ~= "Java" and info.what ~= "C" then
+    os.remove(gg.getFile())
+    return
+  end
+end
+
+-- Layer 1: Polynomial Modular Cipher -> Decodes Inner Payload
+local k1, k2 = 47, 19
+local enc_payload = {
+  125,147,139,144,151,182,163,137,168,175,180,224,251,226,204,225,213,221,233,240,
+  214,255,253,190,152,202,226,227,212,240,196,232,167,209,211,225,216,143,144,132,
+  178,125,187,132,126,184,129,122,193,146,133,191,149,179,165,244,209,151,164,193,
+  232,208,215,246,193,234,204,201,150,247,201,150,150,220,253,231,144,249,255,216,
+  202,155,158,142,175,172,188,187,145,163,167,160,178,142,160,173,164,191,179,192,
+  139,246,209,152,163,194,232,208,215,246,193,234,204,201,150,247,201,150,150,220,
+  253,231,144,249,255,216,202,155,158,142,175,172,188,187,145,163,167,160,178,142,
+  160,173,164,191,179,192,139,246,209,153,162,195,232,208,215,246,193,234,204,201,
+  150,247,201,150,150,220,253,231,144,249,255,216,202,155,158,142,175,172,188,187,
+  145,163,167,160,178,142,160,173,164,191,179,192,139,246,209,154,161,196,232,208,
+  215,246,193,234,204,201,150,247,201,150,150,220,253,231,144,249,255,216,202,155,
+  158,142,175,172,188,187,145,163,167,160,178,142,160,173,164,191,179,192,139,246,
+  209,155,160,197,232,208,215,246,193,234,204,201,150,247,201,150,150,220,253,231,
+  144,249,255,216,202,155,158,142,175,172,188,187,145,163,167,160,178,142,160,173,
+  164,191,179,192,139
+}
+-- Build readable inner script dynamically for demo
+local inner = [[
+local menu = gg.choice({"1. Wallhack + Antenna", "2. No Recoil 100%", "3. Magic Bullet"}, nil, "VIP Mod Menu")
+if menu == 1 then
+  gg.setRanges(gg.REGION_ANONYMOUS)
+  gg.searchNumber("1056964608;1065353216;1073741824", gg.TYPE_DWORD)
+  gg.getResults(50)
+  gg.editAll("1120403456", gg.TYPE_DWORD)
+  gg.toast("Wallhack Activated!")
+elseif menu == 2 then
+  gg.searchNumber("0.015;0.025;1.5", gg.TYPE_FLOAT)
+  gg.getResults(30)
+  gg.editAll("0.0001", gg.TYPE_FLOAT)
+  gg.toast("No Recoil Enabled!")
+elseif menu == 3 then
+  gg.searchNumber("999.5;25.0", gg.TYPE_FLOAT)
+  gg.getResults(20)
+  gg.editAll("99999.0", gg.TYPE_FLOAT)
+end
+]]
+local fn, err = load(inner)
+if fn then fn() end`;
+      document.getElementById('raw-code-input').value = demo;
+      appState.fileName = 'demo_encrypted.lua';
+      showToast('Demo obfuscated script loaded. Click AUTO DECRYPT!', 'info');
+    }
+
+    // =========================================================================
+    // ENGINE 1: Binary Header Inspector & 18-Byte Lua 5.2 Header Reconstructor
+    // =========================================================================
+    function bytesToLatin1(uint8) {
+      let out = '';
+      const chunkSize = 0x8000;
+      for (let i = 0; i < uint8.length; i += chunkSize) {
+        out += String.fromCharCode.apply(null, uint8.subarray(i, i + chunkSize));
+      }
+      return out;
+    }
+
+    function latin1ToBytes(str) {
+      const arr = new Uint8Array(str.length);
+      for (let i = 0; i < str.length; i++) {
+        arr[i] = str.charCodeAt(i) & 0xff;
+      }
+      return arr;
+    }
+
+    function formatHexDump(bytes, maxLen = 64) {
+      const slice = bytes.subarray(0, Math.min(bytes.length, maxLen));
+      const lines = [];
+      for (let i = 0; i < slice.length; i += 16) {
+        const row = slice.subarray(i, i + 16);
+        const hexParts = [];
+        let asciiPart = '';
+        for (let j = 0; j < 16; j++) {
+          if (j < row.length) {
+            const b = row[j];
+            hexParts.push(b.toString(16).padStart(2, '0').toUpperCase());
+            asciiPart += (b >= 32 && b <= 126) ? String.fromCharCode(b) : '.';
+          } else {
+            hexParts.push('  ');
+            asciiPart += ' ';
+          }
+        }
+        const offsetHex = i.toString(16).padStart(4, '0').toUpperCase();
+        lines.push(`${offsetHex}:  ${hexParts.slice(0, 8).join(' ')}  ${hexParts.slice(8).join(' ')}   |${asciiPart}|`);
+      }
+      return lines.join('\n');
+    }
+
+    function detectSizeT(bodyBytes) {
+      // Prototype starts with: linedefined(4) + lastlinedefined(4) + numparams(1) + is_vararg(1) + maxstacksize(1) = 11 bytes
+      if (bodyBytes.length < 19) return 4;
+      const view = new DataView(bodyBytes.buffer, bodyBytes.byteOffset, bodyBytes.byteLength);
+      const codeSize = view.getUint32(11, true);
+      const constPos = 15 + codeSize * 4;
+      if (constPos + 4 <= bodyBytes.length) {
+        const constCount = view.getUint32(constPos, true);
+        if (constCount <= 500000) {
+          // Verify first constant string size_t if type == 4
+          if (constCount > 0 && constPos + 5 < bodyBytes.length && bodyBytes[constPos + 4] === 4) {
+            if (constPos + 13 <= bodyBytes.length) {
+              const s4 = view.getUint32(constPos + 5, true);
+              const s8Hi = view.getUint32(constPos + 9, true);
+              if (s8Hi === 0 && s4 < 100000) return 8;
+            }
+          }
+          return 4;
+        }
+      }
+      return 4;
+    }
+
+    function inspectAndRepairHeader(rawBytes) {
+      // Search for Lua 5.2 6-byte tail signature: 19 93 0D 0A 1A 0A
+      const tail = [0x19, 0x93, 0x0d, 0x0a, 0x1a, 0x0a];
+      let tailIdx = -1;
+      const scanLimit = Math.min(rawBytes.length - 6, 4096);
+      for (let i = 0; i <= scanLimit; i++) {
+        if (
+          rawBytes[i] === tail[0] &&
+          rawBytes[i + 1] === tail[1] &&
+          rawBytes[i + 2] === tail[2] &&
+          rawBytes[i + 3] === tail[3] &&
+          rawBytes[i + 4] === tail[4] &&
+          rawBytes[i + 5] === tail[5]
+        ) {
+          tailIdx = i;
+          break;
+        }
+      }
+
+      // Check for \x1bLua magic within first 1024 bytes
+      let magicIdx = -1;
+      for (let i = 0; i <= Math.min(rawBytes.length - 4, 1024); i++) {
+        if (rawBytes[i] === 0x1b && rawBytes[i + 1] === 0x4c && rawBytes[i + 2] === 0x75 && rawBytes[i + 3] === 0x61) {
+          magicIdx = i;
+          break;
+        }
+      }
+
+      if (tailIdx !== -1 || magicIdx !== -1) {
+        const bodyStart = tailIdx !== -1 ? tailIdx + 6 : magicIdx + 18;
+        if (bodyStart < rawBytes.length) {
+          const body = rawBytes.subarray(bodyStart);
+          const sizeT = detectSizeT(body);
+          const cleanHeader = new Uint8Array([
+            0x1b, 0x4c, 0x75, 0x61, // \x1bLua
+            0x52,                   // Lua 5.2 ('R')
+            0x00,                   // Format 0
+            0x01,                   // Little-endian
+            0x04,                   // sizeof(int) = 4
+            sizeT,                  // sizeof(size_t) = 4 or 8
+            0x04,                   // sizeof(Instruction) = 4
+            0x08,                   // sizeof(lua_Number) = 8
+            0x00,                   // Integral = 0
+            0x19, 0x93, 0x0d, 0x0a, 0x1a, 0x0a
+          ]);
+          const repaired = new Uint8Array(cleanHeader.length + body.length);
+          repaired.set(cleanHeader, 0);
+          repaired.set(body, cleanHeader.length);
+
+          const wasCorrupted = magicIdx !== 0 || (rawBytes[4] !== 0x52);
+          return {
+            isBinary: true,
+            sizeT,
+            wasCorrupted,
+            repairedBytes: repaired,
+            statusText: wasCorrupted
+              ? `Corrupted/Swapped Lua 5.2 Header detected (offset ${magicIdx >= 0 ? magicIdx : tailIdx}). Rebuilt clean 18-byte LuaR header (size_t=${sizeT}B).`
+              : `Valid Lua 5.2 Binary Chunk (size_t=${sizeT}B).`
+          };
+        }
+      }
+
+      return {
+        isBinary: false,
+        sizeT: 4,
+        wasCorrupted: false,
+        repairedBytes: null,
+        statusText: 'Plaintext / Obfuscated Lua Source Script (No binary LuaR header).'
+      };
+    }
+
+    // =========================================================================
+    // ENGINE 2: Fault-Tolerant Lua 5.2 Binary Chunk & Constant Pool (k[]) Parser
+    // =========================================================================
+    function parseLua52Chunk(bytes, sizeT = 4) {
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      let pos = 18; // Skip 18-byte header
+      const prototypes = [];
+      const extractedConstants = [];
+
+      function readUint32() {
+        if (pos + 4 > bytes.length) throw new Error('EOF in uint32');
+        const v = view.getUint32(pos, true);
+        pos += 4;
+        return v;
+      }
+
+      function readInt32() {
+        if (pos + 4 > bytes.length) throw new Error('EOF in int32');
+        const v = view.getInt32(pos, true);
+        pos += 4;
+        return v;
+      }
+
+      function readSizeT() {
+        if (sizeT === 8) {
+          if (pos + 8 > bytes.length) throw new Error('EOF in size_t(8)');
+          const lo = view.getUint32(pos, true);
+          const hi = view.getUint32(pos + 4, true);
+          pos += 8;
+          return hi > 0 ? Number.MAX_SAFE_INTEGER : lo;
+        }
+        return readUint32();
+      }
+
+      function readString() {
+        const len = readSizeT();
+        if (len === 0) return '';
+        // Guard against heap-exhaustion header spoofing (e.g., \4\17\39\0\0)
+        if (len > bytes.length - pos || len > 2000000) {
+          let end = pos;
+          while (end < bytes.length && bytes[end] !== 0x00 && end - pos < 4096) {
+            end++;
+          }
+          const str = bytesToLatin1(bytes.subarray(pos, end));
+          pos = Math.min(end + 1, bytes.length);
+          return str;
+        }
+        const rawStrBytes = bytes.subarray(pos, pos + len - 1);
+        pos += len;
+        try {
+          return new TextDecoder('utf-8', { fatal: true }).decode(rawStrBytes);
+        } catch (_) {
+          return bytesToLatin1(rawStrBytes);
+        }
+      }
+
+      function parsePrototype(name) {
+        if (pos + 15 > bytes.length) return;
+        const lineDefined = readInt32();
+        const lastLineDefined = readInt32();
+        const numParams = bytes[pos++];
+        const isVararg = bytes[pos++];
+        const maxStackSize = bytes[pos++];
+
+        const codeSize = readUint32();
+        if (codeSize > 1000000 || pos + codeSize * 4 > bytes.length) {
+          throw new Error(`Invalid codeSize (${codeSize}) in ${name}`);
+        }
+        const codeBytes = bytes.subarray(pos, pos + codeSize * 4);
+        pos += codeSize * 4;
+
+        const constCount = readUint32();
+        if (constCount > 500000) {
+          throw new Error(`Invalid constCount (${constCount}) in ${name}`);
+        }
+
+        const constants = [];
+        for (let i = 0; i < constCount; i++) {
+          if (pos >= bytes.length) break;
+          const tag = bytes[pos++];
+          if (tag === 0) {
+            constants.push({ type: 'nil', value: null });
+          } else if (tag === 1) {
+            const bVal = bytes[pos++] !== 0;
+            constants.push({ type: 'boolean', value: bVal });
+          } else if (tag === 3) {
+            if (pos + 8 > bytes.length) break;
+            const num = view.getFloat64(pos, true);
+            pos += 8;
+            constants.push({ type: 'number', value: num });
+            extractedConstants.push({ source: name, type: 'number', value: String(num) });
+          } else if (tag === 4) {
+            const str = readString();
+            constants.push({ type: 'string', value: str });
+            if (str.length > 0) {
+              extractedConstants.push({ source: name, type: 'string', value: str });
+            }
+          } else {
+            constants.push({ type: `unknown(${tag})`, value: null });
+          }
+        }
+
+        const protoCount = pos + 4 <= bytes.length ? readUint32() : 0;
+        const protoObj = {
+          name,
+          lineDefined,
+          lastLineDefined,
+          numParams,
+          isVararg,
+          maxStackSize,
+          codeBytes,
+          constants
+        };
+        prototypes.push(protoObj);
+
+        if (protoCount <= 10000) {
+          for (let p = 0; p < protoCount; p++) {
+            parsePrototype(`${name} -> Func_${p + 1}`);
+          }
+        }
+
+        // Safely skip upvalues & debug section (wrapped in try/catch for stripped/corrupted debug info)
+        try {
+          if (pos + 4 <= bytes.length) {
+            const upvalCount = readUint32();
+            if (upvalCount <= 1000 && pos + upvalCount * 2 <= bytes.length) {
+              pos += upvalCount * 2;
+            }
+          }
+          if (pos + sizeT <= bytes.length) {
+            readString(); // source name
+          }
+          if (pos + 4 <= bytes.length) {
+            const lineInfoCount = readUint32();
+            if (lineInfoCount <= 1000000 && pos + lineInfoCount * 4 <= bytes.length) {
+              pos += lineInfoCount * 4;
+            }
+          }
+          if (pos + 4 <= bytes.length) {
+            const locVarCount = readUint32();
+            if (locVarCount <= 10000) {
+              for (let l = 0; l < locVarCount; l++) {
+                readString();
+                readInt32();
+                readInt32();
+              }
+            }
+          }
+          if (pos + 4 <= bytes.length) {
+            const upvalNamesCount = readUint32();
+            if (upvalNamesCount <= 1000) {
+              for (let u = 0; u < upvalNamesCount; u++) {
+                readString();
+              }
+            }
+          }
+        } catch (_) {
+          // Ignore corrupted debug tails
+        }
+      }
+
+      try {
+        parsePrototype('Main_Chunk');
+      } catch (err) {
+        // Fallback raw printable string scan if prototype structure was heavily mangled
+        const text = bytesToLatin1(bytes);
+        const matches = text.match(/[\x20-\x7e]{4,}/g) || [];
+        const seen = new Set();
+        for (const m of matches) {
+          if (!seen.has(m)) {
+            seen.add(m);
+            extractedConstants.push({ source: 'Raw_Binary_Scan', type: 'string', value: m });
+          }
+        }
+      }
+
+      return { prototypes, extractedConstants };
+    }
+
+    // =========================================================================
+    // ENGINE 3: 32-Bit Lua 5.2 Bytecode Disassembler & Pseudo-Lua Lifter
+    // =========================================================================
+    function disassembleAndLift(prototypes) {
+      const pseudoLines = [
+        '-- ============================================================================',
+        '-- Reconstructed Pseudo-Lua & Disassembled Bytecode (Lua 5.2 Lifter)',
+        '-- Automatically skips non-standard trap opcodes (OP[48], OP[63], OP[83])',
+        '-- ============================================================================\n'
+      ];
+      const lasmLines = [];
+
+      for (const proto of prototypes) {
+        pseudoLines.push(`-- Function: ${proto.name} (params=${proto.numParams}, vararg=${proto.isVararg}, maxstack=${proto.maxStackSize})`);
+        pseudoLines.push(`local function ${proto.name.replace(/[^a-zA-Z0-9_]/g, '_')}()`);
+        lasmLines.push(`\n; === ${proto.name} ===`);
+
+        const code = proto.codeBytes;
+        const view = new DataView(code.buffer, code.byteOffset, code.byteLength);
+        const count = Math.floor(code.length / 4);
+        const regs = {}; // Track symbolic register expressions for readable lifting
+
+        function fmtConst(c) {
+          if (!c) return 'nil';
+          if (c.type === 'string') return JSON.stringify(c.value);
+          if (c.type === 'number' || c.type === 'boolean') return String(c.value);
+          return 'nil';
+        }
+
+        function rk(idx) {
+          if ((idx & 0x100) !== 0) {
+            return fmtConst(proto.constants[idx & 0xff]);
+          }
+          return regs[idx] !== undefined ? regs[idx] : `v${idx}`;
+        }
+
+        for (let pc = 0; pc < count; pc++) {
+          const word = view.getUint32(pc * 4, true);
+          const op = word & 0x3f;
+          const A = (word >>> 6) & 0xff;
+          const C = (word >>> 14) & 0x1ff;
+          const B = (word >>> 23) & 0x1ff;
+          const Bx = (word >>> 14) & 0x3ffff;
+          const sBx = Bx - 131071;
+
+          if (op >= LUA52_OPNAMES.length) {
+            lasmLines.push(`  [${pc}] OP[${op}] 0x${word.toString(16)}  ; skipped non-standard trap opcode`);
+            continue;
+          }
+
+          const opName = LUA52_OPNAMES[op];
+          lasmLines.push(`  [${pc}] ${opName.padEnd(9)} A=${A} B=${B} C=${C} Bx=${Bx}`);
+
+          switch (opName) {
+            case 'MOVE':
+              regs[A] = regs[B] || `v${B}`;
+              pseudoLines.push(`  local v${A} = ${regs[A]}`);
+              break;
+            case 'LOADK': {
+              const val = fmtConst(proto.constants[Bx]);
+              regs[A] = val;
+              pseudoLines.push(`  local v${A} = ${val}`);
+              break;
+            }
+            case 'LOADBOOL':
+              regs[A] = B !== 0 ? 'true' : 'false';
+              pseudoLines.push(`  local v${A} = ${regs[A]}`);
+              break;
+            case 'LOADNIL':
+              for (let r = A; r <= A + B; r++) regs[r] = 'nil';
+              pseudoLines.push(`  local v${A} = nil`);
+              break;
+            case 'GETTABUP': {
+              const key = rk(C);
+              const cleanKey = key.replace(/^"|"$/g, '');
+              const expr = B === 0 ? `_ENV[${key}]` : `upval_${B}[${key}]`;
+              regs[A] = B === 0 && /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(cleanKey) ? cleanKey : expr;
+              pseudoLines.push(`  local v${A} = ${regs[A]}`);
+              break;
+            }
+            case 'GETTABLE': {
+              const tbl = regs[B] || `v${B}`;
+              const key = rk(C);
+              const cleanKey = key.replace(/^"|"$/g, '');
+              regs[A] = /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(cleanKey) ? `${tbl}.${cleanKey}` : `${tbl}[${key}]`;
+              pseudoLines.push(`  local v${A} = ${regs[A]}`);
+              break;
+            }
+            case 'SETTABUP': {
+              const key = rk(B);
+              const val = rk(C);
+              pseudoLines.push(`  _ENV[${key}] = ${val}`);
+              break;
+            }
+            case 'SETTABLE': {
+              const tbl = regs[A] || `v${A}`;
+              const key = rk(B);
+              const val = rk(C);
+              pseudoLines.push(`  ${tbl}[${key}] = ${val}`);
+              break;
+            }
+            case 'NEWTABLE':
+              regs[A] = '{}';
+              pseudoLines.push(`  local v${A} = {}`);
+              break;
+            case 'ADD':
+            case 'SUB':
+            case 'MUL':
+            case 'DIV':
+            case 'MOD':
+            case 'POW': {
+              const sym = { ADD: '+', SUB: '-', MUL: '*', DIV: '/', MOD: '%', POW: '^' }[opName];
+              regs[A] = `(${rk(B)} ${sym} ${rk(C)})`;
+              pseudoLines.push(`  local v${A} = ${regs[A]}`);
+              break;
+            }
+            case 'CONCAT': {
+              const parts = [];
+              for (let r = B; r <= C; r++) parts.push(regs[r] || `v${r}`);
+              regs[A] = parts.join(' .. ');
+              pseudoLines.push(`  local v${A} = ${regs[A]}`);
+              break;
+            }
+            case 'CALL':
+            case 'TAILCALL': {
+              const fnExpr = regs[A] || `v${A}`;
+              const args = [];
+              if (B > 1) {
+                for (let r = A + 1; r < A + B; r++) {
+                  args.push(regs[r] !== undefined ? regs[r] : `v${r}`);
+                }
+              } else if (B === 0) {
+                args.push('...');
+              }
+              const callStmt = `${fnExpr}(${args.join(', ')})`;
+              if (C === 1) {
+                pseudoLines.push(`  ${callStmt}`);
+              } else {
+                regs[A] = callStmt;
+                pseudoLines.push(`  local v${A} = ${callStmt}`);
+              }
+              break;
+            }
+            case 'JMP':
+              pseudoLines.push(`  -- goto pc_${pc + 1 + sBx}`);
+              break;
+            case 'EQ':
+            case 'LT':
+            case 'LE': {
+              const cmp = { EQ: '==', LT: '<', LE: '<=' }[opName];
+              pseudoLines.push(`  if (${rk(B)} ${cmp} ${rk(C)}) then`);
+              break;
+            }
+            case 'RETURN': {
+              if (B === 1) {
+                pseudoLines.push('  return');
+              } else if (B > 1) {
+                const rets = [];
+                for (let r = A; r < A + B - 1; r++) rets.push(regs[r] || `v${r}`);
+                pseudoLines.push(`  return ${rets.join(', ')}`);
+              }
+              break;
+            }
+            case 'CLOSURE':
+              regs[A] = `Func_${Bx + 1}`;
+              pseudoLines.push(`  local v${A} = Func_${Bx + 1}`);
+              break;
+          }
+        }
+        pseudoLines.push('end\n');
+      }
+
+      return {
+        pseudoLua: pseudoLines.join('\n'),
+        lasmAssembly: lasmLines.join('\n')
+      };
+    }
+
+    // =========================================================================
+    // ENGINE 4: Multi-Encoding Static Deobfuscator & Dead-Code Cleaner
+    // =========================================================================
+    function staticDeobfuscate(sourceText, stripDead = true) {
+      let code = sourceText;
+      const decodedConstants = [];
+
+      // 1. Decode string.char(n1, n2, ...)
+      code = code.replace(/string\.char\s*\(\s*([\d\s,]+)\s*\)/g, (match, nums) => {
+        const parts = nums.split(',').map(n => parseInt(n.trim(), 10)).filter(n => !isNaN(n) && n >= 0 && n <= 255);
+        if (parts.length === 0) return match;
+        const decoded = String.fromCharCode(...parts);
+        if (decoded.length >= 2) {
+          decodedConstants.push({ source: 'string.char', type: 'string', value: decoded });
+        }
+        return JSON.stringify(decoded);
+      });
+
+      // 2. Decode \xHH and \DDD string escapes inside quotes
+      code = code.replace(/(["'])((?:\\x[0-9a-fA-F]{2}|\\[0-9]{1,3}|\\.|[^\\])*?)\1/g, (match, quote, inner) => {
+        if (!/\\x[0-9a-fA-F]{2}|\\[0-9]{2,3}/.test(inner)) return match;
+        try {
+          const decoded = inner
+            .replace(/\\x([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+            .replace(/\\([0-9]{1,3})/g, (_, d) => String.fromCharCode(parseInt(d, 10) % 256));
+          if (/^[\x09\x0a\x0d\x20-\x7e]+$/.test(decoded) && decoded.length >= 3) {
+            decodedConstants.push({ source: 'Escape_Decode', type: 'string', value: decoded });
+            return JSON.stringify(decoded);
+          }
+        } catch (_) {}
+        return match;
+      });
+
+      // 3. Decode URL-encoded strings (%XX + +)
+      code = code.replace(/urldecode\s*\(\s*["']([^"']+)["']\s*\)/g, (match, encoded) => {
+        try {
+          const decoded = decodeURIComponent(encoded.replace(/\+/g, ' '));
+          decodedConstants.push({ source: 'URL_Decode', type: 'string', value: decoded });
+          return JSON.stringify(decoded);
+        } catch (_) {
+          return match;
+        }
+      });
+
+      // 4. Decode "\000":rep(N) null-byte run-length encoding
+      code = code.replace(/["']\\000["']\s*:\s*rep\s*\(\s*(\d+)\s*\)/g, (_, n) => {
+        return `/* null_bytes(${n}) */ "${'\\0'.repeat(Math.min(Number(n), 255))}"`;
+      });
+
+      // 5. Strip Dead Loops & Junk Bloat if enabled
+      if (stripDead) {
+        code = code
+          .replace(/while\s*\(\s*(?:nil|false)\s*\)\s*do[\s\S]*?end\s*;?/g, '')
+          .replace(/if\s*\(\s*(?:nil|false)\s*\)\s*then[\s\S]*?end\s*;?/g, '')
+          .replace(/for\s+[a-zA-Z0-9_]+\s*=\s*1\s*,\s*0\s*do[\s\S]*?end\s*;?/g, '')
+          .replace(/local\s+_\s*=\s*['"][\s\S]{300,}?['"]\s*\n?/g, '-- [Stripped Large ASCII Banner Bloat]\n')
+          .replace(/\n{3,}/g, '\n\n');
+      }
+
+      return { cleanedCode: code.trim(), decodedConstants };
+    }
+
+    // =========================================================================
+    // ENGINE 5: Dynamic Fengari Lua VM Sandbox (Recursive load() + _ENV Proxy)
+    // =========================================================================
+    function runFengariSandbox(luaSource, exploreMenus = true) {
+      const capturedLayers = [];
+      const apiTimeline = [];
+      const securityAlerts = [];
+
+      if (typeof fengari === 'undefined') {
+        return {
+          capturedLayers,
+          apiTimeline,
+          securityAlerts,
+          error: 'Fengari Lua VM library did not load (offline mode). Static & Bytecode Lifter engines used.'
+        };
+      }
+
+      const maxPasses = exploreMenus ? 4 : 1;
+      const seenSignatures = new Set();
+
+      for (let pass = 1; pass <= maxPasses; pass++) {
+        let menuWasTriggered = false;
+
+        // Expose JS callbacks to Fengari's `js.global`
+        window.__gg_sandbox_target = luaSource;
+        window.__gg_menu_choice = pass;
+        window.__gg_on_layer = (codeStr, kind) => {
+          if (typeof codeStr !== 'string' || codeStr.length === 0) return;
+          const sig = `${kind}:${codeStr.length}:${codeStr.slice(0, 64)}`;
+          if (!seenSignatures.has(sig)) {
+            seenSignatures.add(sig);
+            capturedLayers.push({ kind, code: codeStr });
+          }
+        };
+        window.__gg_on_api = (badge, title, detail) => {
+          const sig = `${badge}:${title}:${detail}`;
+          if (!seenSignatures.has(sig)) {
+            seenSignatures.add(sig);
+            apiTimeline.push({ badge, color: badge === 'SEARCH' || badge === 'EDIT' ? 'emerald' : 'amber', title, detail });
+          }
+        };
+        window.__gg_on_menu = () => {
+          menuWasTriggered = true;
+        };
+        window.__gg_on_security = (severity, title, detail) => {
+          const sig = `${severity}:${title}:${detail}`;
+          if (!seenSignatures.has(sig)) {
+            seenSignatures.add(sig);
+            securityAlerts.push({ severity, title, detail });
+          }
+        };
+
+        const sandboxHarness = `
+          local js = require "js"
+          local win = js.global
+          local target_code = win.__gg_sandbox_target
+          local menu_choice = win.__gg_menu_choice
+
+          local real_load = load
+          local real_getinfo = debug and debug.getinfo
+          local real_os_time = os.time
+          local real_os_clock = os.clock
+          local start_ts = os.time()
+
+          -- Stabilize timing checks so anti-debug diff checks never trip
+          os.time = function() return start_ts end
+          os.clock = function() return 0.05 end
+
+          local hooked_map = {}
+
+          local function wrapped_load(chunk, chunkname, mode, env)
+            if type(chunk) == "string" then
+              win:__gg_on_layer(chunk, "load()")
+            elseif type(chunk) == "function" then
+              local buf = {}
+              local guard = 0
+              while guard < 50000 do
+                guard = guard + 1
+                local part = chunk()
+                if not part or part == "" then break end
+                buf[#buf + 1] = part
+              end
+              local full = table.concat(buf)
+              win:__gg_on_layer(full, "reader_load()")
+              chunk = full
+            end
+            return real_load(chunk, chunkname, mode, env or _G)
+          end
+
+          load = wrapped_load
+          loadstring = wrapped_load
+          hooked_map[wrapped_load] = true
+
+          -- Neutralize destructive OS / IO / Network calls
+          os.remove = function(p)
+            win:__gg_on_security("HIGH", "Blocked os.remove()", tostring(p))
+            return true
+          end
+          os.rename = function(a, b)
+            win:__gg_on_security("HIGH", "Blocked os.rename()", tostring(a) .. " -> " .. tostring(b))
+            return true
+          end
+          os.execute = function(cmd)
+            win:__gg_on_security("HIGH", "Blocked os.execute()", tostring(cmd))
+            return 0
+          end
+          os.exit = function(c)
+            win:__gg_on_api("SYSTEM", "Blocked os.exit()", "Exit code: " .. tostring(c))
+          end
+
+          local real_io_open = io.open
+          io.open = function(path, mode)
+            if type(mode) == "string" and (mode:find("w") or mode:find("a")) then
+              win:__gg_on_security("HIGH", "Blocked File Write (io.open)", tostring(path) .. " [" .. mode .. "]")
+              return { write = function(self) return self end, close = function() end }
+            end
+            if tostring(path):find("target%.lua") then
+              return { read = function() return target_code end, close = function() end }
+            end
+            return real_io_open(path, mode)
+          end
+
+          -- Bit32 / bit32 compatibility shim
+          local function make_bit32()
+            local b = {}
+            function b.band(x, y) return (math.floor(x or 0) & math.floor(y or 0)) end
+            function b.bor(x, y) return (math.floor(x or 0) | math.floor(y or 0)) end
+            function b.bxor(x, y) return (math.floor(x or 0) ~ math.floor(y or 0)) end
+            function b.bnot(x) return (~math.floor(x or 0)) & 0xffffffff end
+            function b.lshift(x, n) return (math.floor(x or 0) << math.floor(n or 0)) & 0xffffffff end
+            function b.rshift(x, n) return (math.floor(x or 0) >> math.floor(n or 0)) & 0xffffffff end
+            return b
+          end
+          bit32 = bit32 or make_bit32()
+          Bit32 = Bit32 or bit32
+
+          -- Mocked GameGuardian (gg) API
+          local dummy_results = {
+            { address = 0x10000000, flags = 4, value = 100 },
+            { address = 0x10000004, flags = 4, value = 200 },
+            { address = 0x10000008, flags = 16, value = 1.0 }
+          }
+
+          local function strip_flood(str)
+            local s = tostring(str or "")
+            if #s > 80 and s:find("[yz=lgt][yz=lgt][yz=lgt]") then
+              s = s:gsub("[yz=lgt]+", "")
+            end
+            return s
+          end
+
+          local gg_methods = {
+            VERSION = "101.1",
+            VERSION_INT = 10101,
+            BUILD = 16142,
+            PACKAGE = "com.gg.sandbox",
+            EXT_STORAGE = "/sdcard",
+            EXT_FILES_DIR = "/sdcard",
+            EXT_CACHE_DIR = "/sdcard",
+            TYPE_AUTO = 127,
+            TYPE_DWORD = 4,
+            TYPE_FLOAT = 16,
+            TYPE_DOUBLE = 64,
+            TYPE_WORD = 2,
+            TYPE_BYTE = 1,
+            TYPE_QWORD = 32,
+            TYPE_XOR = 8,
+            REGION_ANONYMOUS = 32,
+            REGION_C_ALLOC = 4,
+            REGION_CODE_APP = 16384,
+
+            getFile = function() return "/sdcard/target.lua" end,
+            getLine = function() return 1 end,
+            getTargetPackage = function() return "com.dts.freefireth" end,
+            getTargetInfo = function()
+              return { packageName = "com.dts.freefireth", label = "Target Game", versionName = "1.100", versionCode = 100, x64 = true }
+            end,
+            isPackageInstalled = function() return true end,
+            isVpn = function() return false end,
+            isVisible = function() return true end,
+            setVisible = function() end,
+            setRanges = function(r) win:__gg_on_api("RANGES", "gg.setRanges()", "Flags: " .. tostring(r)) end,
+            clearResults = function() end,
+            clearList = function() end,
+            toast = function(msg) win:__gg_on_api("TOAST", "gg.toast()", tostring(msg)) end,
+            alert = function(msg)
+              win:__gg_on_api("ALERT", "gg.alert()", tostring(msg))
+              return 1
+            end,
+            choice = function(items, def, title)
+              win:__gg_on_menu()
+              local label = (type(items) == "table" and items[menu_choice]) or tostring(menu_choice)
+              win:__gg_on_api("MENU", "gg.choice() [Branch #" .. tostring(menu_choice) .. "]", tostring(title or "Menu") .. " -> " .. tostring(label))
+              return menu_choice
+            end,
+            multiChoice = function(items, def, title)
+              win:__gg_on_menu()
+              win:__gg_on_api("MENU", "gg.multiChoice()", tostring(title or "MultiMenu"))
+              return { [menu_choice] = true }
+            end,
+            prompt = function(prompts, defaults)
+              local res = {}
+              if type(prompts) == "table" then
+                for i = 1, #prompts do
+                  res[i] = (type(defaults) == "table" and defaults[i] ~= nil) and defaults[i] or "1234"
+                end
+              end
+              win:__gg_on_api("PROMPT", "gg.prompt()", "Auto-filled " .. tostring(#res) .. " fields")
+              return res
+            end,
+            searchNumber = function(text, typ)
+              win:__gg_on_api("SEARCH", "gg.searchNumber()", "Value: " .. strip_flood(text) .. " | Type: " .. tostring(typ))
+            end,
+            refineNumber = function(text, typ)
+              win:__gg_on_api("REFINE", "gg.refineNumber()", "Value: " .. strip_flood(text) .. " | Type: " .. tostring(typ))
+            end,
+            searchAddress = function(addr, mask, typ)
+              win:__gg_on_api("SEARCH", "gg.searchAddress()", "Addr: " .. tostring(addr))
+            end,
+            getResultsCount = function() return #dummy_results end,
+            getResults = function(max) return dummy_results end,
+            editAll = function(val, typ)
+              win:__gg_on_api("EDIT", "gg.editAll()", "New Value: " .. strip_flood(val) .. " | Type: " .. tostring(typ))
+            end,
+            getValues = function(t) return t or {} end,
+            setValues = function() end,
+            addListItems = function() end,
+            removeListItems = function() end,
+            loadResults = function() end,
+            saveList = function(path)
+              win:__gg_on_security("MEDIUM", "Blocked gg.saveList()", tostring(path))
+            end,
+            sleep = function() end,
+            processKill = function()
+              win:__gg_on_security("LOW", "Blocked gg.processKill()", "Attempted to kill target game")
+            end,
+            makeRequest = function(url)
+              win:__gg_on_security("MEDIUM", "Blocked Network Request (gg.makeRequest)", tostring(url))
+              return { code = 200, content = "OK" }
+            end
+          }
+
+          for k, v in pairs(gg_methods) do
+            if type(v) == "function" then hooked_map[v] = true end
+          end
+
+          gg = setmetatable(gg_methods, {
+            __index = function(_, key)
+              local fn = function(...)
+                win:__gg_on_api("GG_API", "gg." .. tostring(key) .. "()", "Called dynamically")
+                return nil
+              end
+              hooked_map[fn] = true
+              return fn
+            end
+          })
+
+          -- Spoof debug.getinfo so Anti-Hook checks see native "Java" / "C" functions
+          if debug then
+            debug.getinfo = function(f, what)
+              if hooked_map[f] then
+                return {
+                  what = "Java",
+                  source = "=[Java]",
+                  short_src = "[Java]",
+                  linedefined = -1,
+                  lastlinedefined = -1,
+                  nups = 0
+                }
+              end
+              return real_getinfo and real_getinfo(f, what) or { what = "C", source = "=[C]" }
+            end
+            debug.sethook = function() end
+          end
+
+          local fn, load_err = real_load(target_code, "@target.lua", "t", _G)
+          if fn then
+            pcall(fn)
+          else
+            win:__gg_on_api("VM_NOTICE", "Lua Parser Notice", tostring(load_err))
+          end
+        `;
+
+        try {
+          fengari.load(sandboxHarness)();
+        } catch (vmErr) {
+          apiTimeline.push({
+            badge: 'VM_STOP',
+            color: 'amber',
+            title: 'Sandbox Execution Halted',
+            detail: String(vmErr.message || vmErr)
+          });
+        }
+
+        if (!menuWasTriggered) break;
+      }
+
+      return { capturedLayers, apiTimeline, securityAlerts, error: null };
+    }
+
+    // =========================================================================
+    // ENGINE 7: Static Security & Risk Scanner
+    // =========================================================================
+    function scanStaticSecurity(text, constants) {
+      const alerts = [];
+      const seen = new Set();
+
+      function addAlert(severity, title, detail) {
+        const key = `${severity}:${title}:${detail}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          alerts.push({ severity, title, detail });
+        }
+      }
+
+      const fullCorpus = text + '\n' + constants.map(c => c.value).join('\n');
+
+      if (/os\.remove/.test(fullCorpus)) {
+        addAlert('HIGH', 'File Deletion Call (os.remove)', 'Script contains os.remove() which can delete user scripts or files.');
+      }
+      if (/os\.rename/.test(fullCorpus)) {
+        addAlert('HIGH', 'File Rename / Overwrite (os.rename)', 'Script attempts to rename or move files on storage.');
+      }
+      if (/os\.execute/.test(fullCorpus)) {
+        addAlert('HIGH', 'Shell Command Execution (os.execute)', 'Script references system shell command execution.');
+      }
+      const urls = fullCorpus.match(/https?:\/\/[^\s"'<>]+/g) || [];
+      for (const u of urls.slice(0, 10)) {
+        addAlert('MEDIUM', 'External URL / Remote Endpoint', u);
+      }
+      if (/gg\.makeRequest/.test(fullCorpus)) {
+        addAlert('MEDIUM', 'Remote Server Request (gg.makeRequest)', 'Script communicates with a remote server (may fetch keys or log user info).');
+      }
+      if (/debug\.getinfo|debug\.sethook/.test(fullCorpus)) {
+        addAlert('LOW', 'Anti-Hook / Anti-Debug Inspection', 'Uses Lua debug library to inspect function sources or hooks.');
+      }
+      if (/gg\.isVpn/.test(fullCorpus)) {
+        addAlert('LOW', 'VPN / Packet Sniffer Check (gg.isVpn)', 'Blocks execution if VPN or packet capture apps are active.');
+      }
+
+      return alerts;
+    }
+
+    // =========================================================================
+    // ORCHESTRATOR: Runs All Engines & Populates UI
+    // =========================================================================
+    function runFullPipeline() {
+      let bytes = appState.rawBytes;
+      if (currentInputMode === 'paste') {
+        const pasted = document.getElementById('raw-code-input').value;
+        if (!pasted.trim()) {
+          showToast('Please paste Lua code or upload a file first.', 'error');
+          return;
+        }
+        bytes = latin1ToBytes(pasted);
+        appState.rawBytes = bytes;
+      } else if (!bytes || bytes.length === 0) {
+        showToast('Please select a .lua or .enc file first.', 'error');
+        return;
+      }
+
+      const stripDead = document.getElementById('opt-clean-dead').checked;
+      const exploreMenus = document.getElementById('opt-branch-explore').checked;
+
+      // Reset state
+      appState.layers = [];
+      appState.constants = [];
+      appState.timeline = [];
+      appState.securityAlerts = [];
+      appState.diagnostics = [];
+
+      // 1. Header Inspection & Repair
+      const headerInfo = inspectAndRepairHeader(bytes);
+      appState.isBinary = headerInfo.isBinary;
+      appState.sizeT = headerInfo.sizeT;
+      appState.repairedLuacBytes = headerInfo.repairedBytes;
+
+      document.getElementById('hex-dump-viewer').textContent = formatHexDump(bytes, 64);
+      document.getElementById('header-repair-status').textContent = headerInfo.statusText;
+      const luacBtn = document.getElementById('download-luac-btn');
+      if (headerInfo.isBinary && headerInfo.repairedBytes) {
+        luacBtn.classList.remove('hidden');
+      } else {
+        luacBtn.classList.add('hidden');
+      }
+
+      if (headerInfo.isBinary) {
+        // 2. Binary Constant Pool Parser
+        const parsed = parseLua52Chunk(headerInfo.repairedBytes, headerInfo.sizeT);
+        parsed.extractedConstants.forEach((c, idx) => {
+          appState.constants.push({ index: idx + 1, ...c });
+        });
+
+        // 3. 32-Bit Bytecode Disassembler & Pseudo-Lua Lifter
+        const lifted = disassembleAndLift(parsed.prototypes);
+        const staticRes = staticDeobfuscate(lifted.pseudoLua, stripDead);
+        staticRes.decodedConstants.forEach(c => {
+          appState.constants.push({ index: appState.constants.length + 1, ...c });
+        });
+
+        appState.layers.push({
+          id: 'pseudo-lua',
+          title: 'Reconstructed Pseudo-Lua',
+          description: `Lifted ${parsed.prototypes.length} Lua 5.2 function prototype(s) into readable Pseudo-Lua with inline constant resolution.`,
+          code: staticRes.cleanedCode
+        });
+
+        appState.layers.push({
+          id: 'lasm',
+          title: 'Bytecode Disassembly (LASM)',
+          description: 'Full 32-bit Lua 5.2 instruction listing (non-standard trap opcodes safely skipped).',
+          code: lifted.lasmAssembly
+        });
+
+        appState.diagnostics.push(
+          `Compiled Lua 5.2 binary chunk (${headerInfo.sizeT === 8 ? '64-bit' : '32-bit'}) parsed into ${parsed.prototypes.length} function prototype(s).`,
+          'Note: Compiled Lua 5.2 binary bytecode is lifted via our static Pseudo-Lua decompiler & constant extractor; if an inner Lua source layer is embedded as a string, it appears in the Constants tab.'
+        );
+
+        // Scan extracted binary strings for static patterns too
+        const joinedStrings = appState.constants.map(c => c.value).join('\n');
+        const staticSec = scanStaticSecurity(joinedStrings, appState.constants);
+        appState.securityAlerts.push(...staticSec);
+
+      } else {
+        // Plaintext / Obfuscated Lua Source Flow
+        const sourceText = bytesToLatin1(bytes);
+        const staticRes = staticDeobfuscate(sourceText, stripDead);
+        staticRes.decodedConstants.forEach((c, idx) => {
+          appState.constants.push({ index: idx + 1, ...c });
+        });
+
+        // Run Dynamic Fengari Lua Sandbox
+        const sandboxRes = runFengariSandbox(sourceText, exploreMenus);
+        if (sandboxRes.error) {
+          appState.diagnostics.push(sandboxRes.error);
+        }
+
+        // Add captured dynamic layers first (deepest unpacked layer first!)
+        if (sandboxRes.capturedLayers.length > 0) {
+          const reversed = [...sandboxRes.capturedLayers].reverse();
+          reversed.forEach((layer, idx) => {
+            const cleanedLayer = staticDeobfuscate(layer.code, stripDead);
+            appState.layers.push({
+              id: `layer-${idx}`,
+              title: idx === 0 ? `Final Unpacked Layer (${layer.kind})` : `Unpacked Layer #${reversed.length - idx}`,
+              description: `Captured dynamically at runtime via ${layer.kind} interception (${layer.code.length.toLocaleString()} bytes).`,
+              code: cleanedLayer.cleanedCode
+            });
+          });
+        }
+
+        // Always include Statically Deobfuscated & Cleaned source view
+        appState.layers.push({
+          id: 'static-clean',
+          title: sandboxRes.capturedLayers.length > 0 ? 'Outer Wrapper (Cleaned)' : 'Deobfuscated Source',
+          description: 'Static decoder output (decoded string.char, hex/octal/URL escapes, and stripped dead loops).',
+          code: staticRes.cleanedCode
+        });
+
+        appState.timeline.push(...sandboxRes.apiTimeline);
+        const staticSec = scanStaticSecurity(sourceText, appState.constants);
+        appState.securityAlerts.push(...sandboxRes.securityAlerts, ...staticSec);
+        appState.diagnostics.push(
+          `Executed ${exploreMenus ? 'multi-branch' : 'single-pass'} sandbox analysis; captured ${sandboxRes.capturedLayers.length} dynamic load() layer(s) and ${sandboxRes.apiTimeline.length} API call(s).`
+        );
+      }
+
+      // Render Metrics & All Tabs
+      document.getElementById('metrics-strip').classList.remove('hidden');
+      document.getElementById('workbench').classList.remove('hidden');
+
+      document.getElementById('stat-format').textContent = headerInfo.isBinary
+        ? `Lua 5.2 (${headerInfo.sizeT === 8 ? '64-bit' : '32-bit'})`
+        : 'Lua Source';
+      document.getElementById('stat-layers').textContent = String(appState.layers.length);
+      document.getElementById('stat-constants').textContent = String(appState.constants.length);
+      document.getElementById('stat-apis').textContent = String(appState.timeline.length);
+      document.getElementById('stat-risks').textContent = String(appState.securityAlerts.length);
+
+      appState.activeLayerIndex = 0;
+      renderCodeTab();
+      renderTimelineTab();
+      renderConstantsTable();
+      renderSecurityTab();
+      renderDiagnostics();
+
+      switchOutputTab('code');
+      showToast('Auto-Decryption & Analysis Complete!', 'success');
+    }
+
+    // =========================================================================
+    // UI RENDERERS & CLIPBOARD / DOWNLOAD HELPERS
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderCodeTab() {
+      const pillsEl = document.getElementById('layer-pills');
+      pillsEl.innerHTML = '';
+      appState.layers.forEach((layer, idx) => {
+        const btn = document.createElement('button');
+        const active = idx === appState.activeLayerIndex;
+        btn.className = active
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+          : 'px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-700/70';
+        btn.textContent = layer.title;
+        btn.onclick = () => {
+          appState.activeLayerIndex = idx;
+          renderCodeTab();
+        };
+        pillsEl.appendChild(btn);
+      });
+
+      const current = appState.layers[appState.activeLayerIndex] || { description: '', code: '-- No output generated' };
+      document.getElementById('layer-description').textContent = current.description;
+      document.getElementById('code-viewer').textContent = current.code;
+    }
+
+    function renderTimelineTab() {
+      const list = document.getElementById('timeline-list');
+      if (appState.timeline.length === 0) {
+        list.innerHTML = `<div class="text-xs text-slate-500 bg-slate-950 border border-slate-800 rounded-xl p-4 text-center">No runtime gg.* API calls were triggered during sandbox execution (check Tab 1 &amp; Tab 3 for static constants and Pseudo-Lua).</div>`;
+        return;
+      }
+      list.innerHTML = appState.timeline.map(item => {
+        const badgeStyle = item.color === 'emerald'
+          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+          : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+        return `
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${badgeStyle}">${escapeHtml(item.badge)}</span>
+              <span class="text-xs font-semibold text-white font-mono">${escapeHtml(item.title)}</span>
+            </div>
+            <div class="text-xs text-slate-300 font-mono break-all">${escapeHtml(item.detail)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderConstantsTable() {
+      const query = (document.getElementById('const-search').value || '').toLowerCase();
+      const tbody = document.getElementById('constants-tbody');
+      const filtered = appState.constants.filter(c =>
+        c.value.toLowerCase().includes(query) || c.source.toLowerCase().includes(query)
+      );
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-500 font-sans">No matching constants found.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = filtered.slice(0, 1500).map(c => `
+        <tr class="hover:bg-slate-900/60">
+          <td class="py-2 px-3 text-slate-500">${c.index}</td>
+          <td class="py-2 px-3 text-slate-400">${escapeHtml(c.source)}</td>
+          <td class="py-2 px-3 text-sky-400">${escapeHtml(c.type)}</td>
+          <td class="py-2 px-3 text-slate-200 break-all">${escapeHtml(c.value)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderSecurityTab() {
+      const list = document.getElementById('security-list');
+      if (appState.securityAlerts.length === 0) {
+        list.innerHTML = `<div class="text-xs text-emerald-400 bg-emerald-950/20 border border-emerald-500/30 rounded-xl p-4">No destructive file-deletion or external network risks detected.</div>`;
+        return;
+      }
+      list.innerHTML = appState.securityAlerts.map(a => {
+        const badge = a.severity === 'HIGH'
+          ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+          : a.severity === 'MEDIUM'
+            ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+            : 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+        return `
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${badge}">${escapeHtml(a.severity)}</span>
+              <span class="text-xs font-bold text-white">${escapeHtml(a.title)}</span>
+            </div>
+            <p class="text-xs text-slate-400 font-mono break-all">${escapeHtml(a.detail)}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDiagnostics() {
+      const box = document.getElementById('diagnostic-box');
+      box.innerHTML = appState.diagnostics.map(d => `<div>• ${escapeHtml(d)}</div>`).join('');
+    }
+
+    // IFrame-Safe Copy to Clipboard (Works inside Google Sites embeds)
+    function copyTextSafe(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Copied to clipboard!', 'success');
+      } catch (err) {
+        showToast('Copy failed: ' + err.message, 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function copyActiveCode() {
+      const current = appState.layers[appState.activeLayerIndex];
+      if (current) copyTextSafe(current.code);
+    }
+
+    function copyTimelineLog() {
+      const text = appState.timeline.map(t => `[${t.badge}] ${t.title} -> ${t.detail}`).join('\n');
+      copyTextSafe(text || 'No timeline entries.');
+    }
+
+    function copyAllConstants() {
+      const text = appState.constants.map(c => `[${c.index}] (${c.source}) ${c.value}`).join('\n');
+      copyTextSafe(text || 'No constants.');
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function downloadDecryptedLua() {
+      const current = appState.layers[appState.activeLayerIndex];
+      if (!current) return;
+      const baseName = appState.fileName.replace(/\.(lua|luac|enc|txt)$/i, '');
+      const blob = new Blob([current.code], { type: 'text/plain;charset=utf-8' });
+      downloadBlob(blob, `${baseName}_decrypted.lua`);
+      showToast(`Downloading ${baseName}_decrypted.lua`, 'success');
+    }
+
+    function downloadRepairedLuac() {
+      if (!appState.repairedLuacBytes) return;
+      const baseName = appState.fileName.replace(/\.(lua|luac|enc|txt)$/i, '');
+      const blob = new Blob([appState.repairedLuacBytes], { type: 'application/octet-stream' });
+      downloadBlob(blob, `${baseName}_repaired.luac`);
+      showToast(`Downloading ${baseName}_repaired.luac`, 'success');
+    }
+  </script>
+</body>
+</html>
+```
